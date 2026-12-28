@@ -89,10 +89,24 @@ header{display:flex;align-items:center;gap:14px;justify-content:flex-start;text-
 .name-box input{font-family:inherit;font-size:20px;font-weight:700;text-align:right;direction:rtl;padding:11px 16px;border:3px solid #1b7a43;border-radius:999px;min-width:min(280px,100%);background:#fff;color:#17301f}
 .name-box input:focus{outline:4px solid #a5d6a7;border-color:#0d6e8c}
 @media(prefers-reduced-motion:reduce){.floaty,.wiggle,.wave-arm,.mystery{animation:none}}
+
+.visitor-bar{background:#fff;border-bottom:3px solid #f39c12;padding:8px 16px;display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:flex-start;font-size:17px;font-weight:700;color:#17301f}
+.visitor-bar .vchip{background:#e8f7ee;border-radius:999px;padding:6px 14px}
+.visitor-bar button{border:0;cursor:pointer;border-radius:999px;padding:8px 18px;font-size:16px;font-weight:700;font-family:inherit;background:#0d6e8c;color:#fff}
+.visitor-panel{max-width:980px;margin:12px auto 0;padding:0 16px}
+.visitor-card{background:#fff;border-radius:20px;padding:18px;box-shadow:0 4px 14px rgba(0,0,0,.12);text-align:right}
+.visitor-card h3{margin:0 0 10px;font-size:22px}
+.vrow{display:flex;align-items:center;gap:10px;margin:8px 0;font-size:17px}
+.vrow .vname{min-width:150px;font-weight:700}
+.vrow .vbar{flex:1;background:#eef3f0;border-radius:999px;height:16px;overflow:hidden}
+.vrow .vfill{height:100%;background:linear-gradient(90deg,#1b7a43,#f39c12);border-radius:999px}
+.vrow .vnum{min-width:90px;text-align:left;font-weight:700;color:#0d6e8c}
+.vnote{font-size:14px;color:#5a6b5f;margin-top:12px;line-height:1.7}
 </style>
 </head>
 <body>
 <header><div class="head-toons" id="headToons"></div><div><h1>🔬 رحلة الإيقاظ العلمي</h1><p>تمارين تفاعلية للسنة السادسة — مراحل وتحدّيات وتشويق</p></div></header>
+<div class="visitor-bar" id="visitorBar"><span class="vchip">👥 عدد الزوّار: <span id="visitorCount">…</span></span><span class="vchip">📍 مكانك: <span id="visitorPlace">جارٍ التحديد…</span></span><button type="button" id="visitorStatsBtn" onclick="toggleVisitorStats()">📊 إحصائيات الزوّار</button></div><div class="visitor-panel" id="visitorPanel" hidden><div class="visitor-card" id="visitorCard">جارٍ تحميل الإحصائيات…</div></div>
 <div class="wrap" id="app"></div>
 <footer><span class="sig">من إنتاج المربي جمال الشتيوي</span><p>المدرسة الابتدائية بورقيبة</p></footer>
 <script>
@@ -361,6 +375,89 @@ function finish(){
 }
 document.getElementById('headToons').innerHTML=toon(2,74,'star','floaty')+toon(0,74,'leaf','wiggle');
 home();
+</script>
+
+<script>
+/* عدّاد الزوّار وإحصائيات البلدان — خدمة Abacus المجانية (بلا حساب) + تحديد البلد من IP */
+(function(){
+var NS='jam2307-github-io-iqadh';
+var API='https://abacus.jasoncameron.dev';
+var COUNTRIES={TN:'🇹🇳 تونس',DZ:'🇩🇿 الجزائر',MA:'🇲🇦 المغرب',LY:'🇱🇾 ليبيا',EG:'🇪🇬 مصر',MR:'🇲🇷 موريتانيا',PS:'🇵🇸 فلسطين',JO:'🇯🇴 الأردن',LB:'🇱🇧 لبنان',SY:'🇸🇾 سوريا',IQ:'🇮🇶 العراق',SA:'🇸🇦 السعودية',AE:'🇦🇪 الإمارات',QA:'🇶🇦 قطر',KW:'🇰🇼 الكويت',FR:'🇫🇷 فرنسا',DE:'🇩🇪 ألمانيا',IT:'🇮🇹 إيطاليا',ES:'🇪🇸 إسبانيا',CA:'🇨🇦 كندا',US:'🇺🇸 أمريكا',GB:'🇬🇧 بريطانيا',XX:'🌍 بلد غير معروف'};
+var stats=null,myCountry='XX',myPlace='';
+function fmt(n){return Number(n||0).toLocaleString('ar-TN')}
+function flagOf(cc){if(!cc||cc.length!==2||cc==='XX')return '🌍';return String.fromCodePoint.apply(null,cc.toUpperCase().split('').map(function(c){return 127397+c.charCodeAt(0)}))}
+function nameOf(cc,fallback){return COUNTRIES[cc]||(flagOf(cc)+' '+(fallback||cc))}
+function getJSON(url,ms){return new Promise(function(res,rej){var c=new AbortController();var t=setTimeout(function(){c.abort()},ms||6000);fetch(url,{cache:'no-store',signal:c.signal}).then(function(r){clearTimeout(t);if(!r.ok)throw new Error(r.status);return r.json()}).then(res).catch(rej)})}
+function counter(action,key){return getJSON(API+'/'+action+'/'+NS+'/'+key).then(function(d){return d.value||0}).catch(function(){return null})}
+function geo(){
+ return getJSON('https://ipwho.is/').then(function(d){
+   if(d&&d.success!==false&&d.country_code)return{cc:d.country_code.toUpperCase(),country:d.country||'',city:d.city||'',region:d.region||''};
+   throw new Error('geo');
+ }).catch(function(){
+   return getJSON('https://ipapi.co/json/').then(function(d){
+     if(d&&d.country_code)return{cc:d.country_code.toUpperCase(),country:d.country_name||'',city:d.city||'',region:d.region||''};
+     throw new Error('geo2');
+   }).catch(function(){return{cc:'XX',country:'',city:'',region:''}});
+ });
+}
+function renderBar(){
+ var c=document.getElementById('visitorCount'),pl=document.getElementById('visitorPlace');
+ if(c&&stats)c.textContent=fmt(stats.total);
+ if(pl)pl.textContent=myPlace||nameOf(myCountry);
+}
+function renderPanel(){
+ var card=document.getElementById('visitorCard');if(!card)return;
+ if(!stats){card.innerHTML='تعذّر تحميل الإحصائيات الآن، حاول لاحقًا.';return}
+ var rows=Object.keys(stats.byCountry).map(function(cc){return{cc:cc,n:stats.byCountry[cc]}}).filter(function(r){return r.n>0}).sort(function(a,b){return b.n-a.n});
+ var max=rows.length?rows[0].n:1;
+ var html='<h3>📊 إحصائيات الزوّار</h3>';
+ html+='<div class="vrow"><span class="vname">👥 مجموع الزوّار</span><span class="vnum">'+fmt(stats.total)+'</span></div>';
+ html+='<div class="vrow"><span class="vname">🌍 عدد البلدان</span><span class="vnum">'+fmt(rows.length)+'</span></div>';
+ if(rows.length)html+='<div class="vrow"><span class="vname">🏆 البلد الأوّل</span><span class="vnum">'+nameOf(rows[0].cc,stats.names&&stats.names[rows[0].cc])+'</span></div>';
+ html+='<h3 style="margin-top:16px">📍 الزوّار حسب البلد</h3>';
+ if(!rows.length)html+='<p>لا بيانات بلدان بعد.</p>';
+ rows.forEach(function(r){
+   var pct=stats.total?Math.round(r.n*1000/stats.total)/10:0;
+   html+='<div class="vrow"><span class="vname">'+nameOf(r.cc,stats.names&&stats.names[r.cc])+'</span><span class="vbar"><span class="vfill" style="display:block;width:'+Math.max(3,Math.round(r.n*100/max))+'%"></span></span><span class="vnum">'+fmt(r.n)+' ('+pct+'٪)</span></div>';
+ });
+ html+='<p class="vnote">يُحتسب الزائر مرّة واحدة في اليوم من كلّ متصفّح، ويُحدَّد البلد تقريبيًا من عنوان الاتصال (IP) دون حفظه في التطبيق. الخدمة مجانية وقد تتأخّر أو تتوقّف أحيانًا.</p>';
+ card.innerHTML=html;
+}
+window.toggleVisitorStats=function(){
+ var panel=document.getElementById('visitorPanel');if(!panel)return;
+ panel.hidden=!panel.hidden;
+ if(!panel.hidden)renderPanel();
+};
+function load(){
+ var today=new Date().toISOString().slice(0,10);
+ var counted=false;try{counted=localStorage.getItem('iqadh-visit-day')===today}catch(e){}
+ geo().then(function(g){
+   myCountry=g.cc;
+   myPlace=(g.city?g.city+'، ':'')+(COUNTRIES[g.cc]?COUNTRIES[g.cc]:(flagOf(g.cc)+' '+(g.country||g.cc)));
+   if(g.cc==='XX')myPlace='غير معروف';
+   renderBar();
+   var action=counted?'get':'hit';
+   var codes=Object.keys(COUNTRIES);
+   if(codes.indexOf(g.cc)<0)codes.push(g.cc);
+   var jobs=[counter(action,'total-visitors')];
+   codes.forEach(function(cc){jobs.push(counter(cc===g.cc?action:'get','country-'+cc.toLowerCase()))});
+   return Promise.all(jobs).then(function(vals){
+     if(vals[0]===null)throw new Error('counter');
+     var by={},names={};names[g.cc]=g.country;
+     codes.forEach(function(cc,i){by[cc]=vals[i+1]||0});
+     stats={total:vals[0],byCountry:by,names:names,at:Date.now()};
+     if(!counted){try{localStorage.setItem('iqadh-visit-day',today)}catch(e){}}
+     try{localStorage.setItem('iqadh-visitor-stats',JSON.stringify(stats))}catch(e){}
+     renderBar();renderPanel();
+   });
+ }).catch(function(){
+   try{var old=JSON.parse(localStorage.getItem('iqadh-visitor-stats')||'null');if(old){stats=old;renderBar();renderPanel();return}}catch(e){}
+   var c=document.getElementById('visitorCount');if(c)c.textContent='—';
+   var pl=document.getElementById('visitorPlace');if(pl&&pl.textContent.indexOf('جارٍ')===0)pl.textContent='غير متاح الآن';
+ });
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',load);else load();
+})();
 </script>
 </body>
 </html>
